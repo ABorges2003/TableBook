@@ -216,7 +216,7 @@ Any transition not shown here is rejected.
 
 ## 🗺️ Roadmap
 
-- [ ] Phase 0: Project setup (Spring Boot, Maven, Docker Compose with PostgreSQL, Flyway)
+- [x] Phase 0: Project setup (Spring Boot, Maven, Docker Compose with PostgreSQL, Flyway)
 - [ ] Phase 1: Restaurants and tables (CRUD, DTOs, validation, global error handler)
 - [ ] **Phase 2: Reservations and availability (overlap logic, exclusion constraint, concurrency test) → MVP**
 - [ ] Phase 3: Authentication and authorization (Spring Security + JWT, roles)

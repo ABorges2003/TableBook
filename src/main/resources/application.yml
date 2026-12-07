@@ -1,0 +1,9 @@
+spring:
+  application:
+    name: tablebook
+  profiles:
+    default: dev
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
