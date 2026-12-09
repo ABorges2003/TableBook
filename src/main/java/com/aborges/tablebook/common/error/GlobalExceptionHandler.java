@@ -7,6 +7,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -32,9 +33,22 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
 	@ExceptionHandler(DataIntegrityViolationException.class)
 	public ProblemDetail handleDataIntegrityViolation(DataIntegrityViolationException ex) {
-		log.warn("Data integrity violation", ex);
+		log.warn("Data integrity violation: {}", ex.getMostSpecificCause().getMessage());
 		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
 				"The request conflicts with the current state of the data");
+	}
+
+	@ExceptionHandler(PropertyReferenceException.class)
+	public ProblemDetail handleUnknownSortProperty(PropertyReferenceException ex) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
+				"Cannot sort by '%s': unknown property".formatted(ex.getPropertyName()));
+	}
+
+	@ExceptionHandler(Exception.class)
+	public ProblemDetail handleUnexpected(Exception ex) {
+		log.error("Unexpected error", ex);
+		return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR,
+				"An unexpected error occurred");
 	}
 
 	@Override

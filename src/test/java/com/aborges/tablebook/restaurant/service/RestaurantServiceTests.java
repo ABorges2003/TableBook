@@ -14,6 +14,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -107,6 +110,21 @@ class RestaurantServiceTests {
 		assertThat(existing.getMealDurationMinutes()).isEqualTo(120);
 		assertThat(response.name()).isEqualTo("Nome Novo");
 		verify(restaurantRepository, never()).save(any());
+	}
+
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(strings = { "", " ", "   " })
+	void updateUsesDefaultTimezoneWhenMissingOrBlank(String timezone) {
+		UUID id = UUID.randomUUID();
+		Restaurant existing = new Restaurant("Nome Antigo", "Rua Antiga", "Europe/Madrid", 60);
+		when(restaurantRepository.findById(id)).thenReturn(Optional.of(existing));
+		UpdateRestaurantRequest request = new UpdateRestaurantRequest("Nome Novo", "Rua Nova", timezone, 120);
+
+		RestaurantResponse response = restaurantService.update(id, request);
+
+		assertThat(existing.getTimezone()).isEqualTo("Europe/Lisbon");
+		assertThat(response.timezone()).isEqualTo("Europe/Lisbon");
 	}
 
 }

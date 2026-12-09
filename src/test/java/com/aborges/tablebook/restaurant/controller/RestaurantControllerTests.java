@@ -23,6 +23,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -31,6 +32,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.core.PropertyReferenceException;
+import org.springframework.data.core.TypeInformation;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -253,6 +256,88 @@ class RestaurantControllerTests {
 				.andExpect(status().isOk());
 
 		verify(restaurantService).update(eq(id), any(UpdateRestaurantRequest.class));
+	}
+
+	@Test
+	void shouldReturn400ProblemDetailWhenSortPropertyIsUnknown() throws Exception {
+		when(restaurantService.findAll(any(Pageable.class)))
+				.thenThrow(new PropertyReferenceException("abc", TypeInformation.of(RestaurantResponse.class), List.of()));
+
+		mockMvc.perform(get("/restaurants").param("sort", "abc"))
+				.andExpect(status().isBadRequest())
+				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+				.andExpect(jsonPath("$.status").value(400))
+				.andExpect(jsonPath("$.detail").value("Cannot sort by 'abc': unknown property"));
+	}
+
+	@Test
+	void shouldReturn500WithoutLeakingInternalDetailsOnUnexpectedError() throws Exception {
+		when(restaurantService.findAll(any(Pageable.class))).thenThrow(new RuntimeException("segredo interno"));
+
+		mockMvc.perform(get("/restaurants"))
+				.andExpect(status().isInternalServerError())
+				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+				.andExpect(jsonPath("$.status").value(500))
+				.andExpect(jsonPath("$.detail").value("An unexpected error occurred"))
+				.andExpect(content().string(not(containsString("segredo"))));
+	}
+
+	@Test
+	void shouldAcceptMaximumMealDurationOnCreate() throws Exception {
+		when(restaurantService.create(any(CreateRestaurantRequest.class)))
+				.thenReturn(sampleResponse(UUID.randomUUID(), "Casa do Teste"));
+
+		mockMvc.perform(post("/restaurants").contentType(MediaType.APPLICATION_JSON)
+				.content(body(name("Casa do Teste"), address("Rua Fictícia 1"), duration("480"))))
+				.andExpect(status().isCreated());
+	}
+
+	@Test
+	void shouldAcceptMaximumMealDurationOnUpdate() throws Exception {
+		UUID id = UUID.randomUUID();
+		when(restaurantService.update(eq(id), any(UpdateRestaurantRequest.class)))
+				.thenReturn(sampleResponse(id, "Casa do Teste"));
+
+		mockMvc.perform(put("/restaurants/{id}", id).contentType(MediaType.APPLICATION_JSON)
+				.content(body(name("Casa do Teste"), address("Rua Fictícia 1"), duration("480"))))
+				.andExpect(status().isOk());
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "481", "10000" })
+	void shouldRejectMealDurationAboveMaximumOnCreate(String minutes) throws Exception {
+		mockMvc.perform(post("/restaurants").contentType(MediaType.APPLICATION_JSON)
+				.content(body(name("Casa do Teste"), address("Rua Fictícia 1"), duration(minutes))))
+				.andExpect(status().isBadRequest())
+				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+				.andExpect(jsonPath("$.errors[?(@.field == 'mealDurationMinutes')]").exists());
+
+		verifyNoInteractions(restaurantService);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "481", "10000" })
+	void shouldRejectMealDurationAboveMaximumOnUpdate(String minutes) throws Exception {
+		mockMvc.perform(put("/restaurants/{id}", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON)
+				.content(body(name("Casa do Teste"), address("Rua Fictícia 1"), duration(minutes))))
+				.andExpect(status().isBadRequest())
+				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+				.andExpect(jsonPath("$.errors[?(@.field == 'mealDurationMinutes')]").exists());
+
+		verifyNoInteractions(restaurantService);
+	}
+
+	@Test
+	void shouldPassNullTimezoneToServiceOnUpdateWhenTimezoneIsMissing() throws Exception {
+		UUID id = UUID.randomUUID();
+		when(restaurantService.update(eq(id), any(UpdateRestaurantRequest.class)))
+				.thenReturn(sampleResponse(id, "Casa do Teste"));
+
+		mockMvc.perform(put("/restaurants/{id}", id).contentType(MediaType.APPLICATION_JSON)
+				.content(body(name("Casa do Teste"), address("Rua Fictícia 1"), duration("90"))))
+				.andExpect(status().isOk());
+
+		verify(restaurantService).update(id, new UpdateRestaurantRequest("Casa do Teste", "Rua Fictícia 1", null, 90));
 	}
 
 	static Stream<String> validTimezoneBodies() {
