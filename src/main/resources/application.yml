@@ -3,6 +3,9 @@ spring:
     name: tablebook
   profiles:
     default: dev
+  web:
+    locale: en
+    locale-resolver: fixed
   jpa:
     open-in-view: false
     hibernate:
