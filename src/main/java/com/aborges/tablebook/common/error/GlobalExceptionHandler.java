@@ -1,7 +1,9 @@
 package com.aborges.tablebook.common.error;
 
+import java.sql.SQLException;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,14 +28,29 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
 	private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+	private static final String UNIQUE_VIOLATION = "23505";
+	private static final String EXCLUSION_VIOLATION = "23P01";
+	private static final String FOREIGN_KEY_VIOLATION = "23503";
+	private static final Set<String> CONFLICT_SQL_STATES =
+			Set.of(UNIQUE_VIOLATION, EXCLUSION_VIOLATION, FOREIGN_KEY_VIOLATION);
+
 	@ExceptionHandler(ResourceNotFoundException.class)
 	public ProblemDetail handleResourceNotFound(ResourceNotFoundException ex) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
 	}
 
+	@ExceptionHandler(ConflictException.class)
+	public ProblemDetail handleConflict(ConflictException ex) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+	}
+
 	@ExceptionHandler(DataIntegrityViolationException.class)
 	public ProblemDetail handleDataIntegrityViolation(DataIntegrityViolationException ex) {
-		log.warn("Data integrity violation: {}", ex.getMostSpecificCause().getMessage());
+		String sqlState = findSqlState(ex);
+		if (sqlState == null || !CONFLICT_SQL_STATES.contains(sqlState)) {
+			return handleUnexpected(ex);
+		}
+		log.warn("Data integrity violation (SQLState {}): {}", sqlState, ex.getMostSpecificCause().getMessage());
 		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
 				"The request conflicts with the current state of the data");
 	}
@@ -79,6 +96,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		ProblemDetail problem = ProblemDetail.forStatusAndDetail(status,
 				"Parameter '%s' has an invalid value".formatted(parameterName));
 		return handleExceptionInternal(ex, problem, headers, status, request);
+	}
+
+	private static String findSqlState(Throwable ex) {
+		for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+			if (cause instanceof SQLException sqlException) {
+				return sqlException.getSQLState();
+			}
+		}
+		return null;
 	}
 
 }

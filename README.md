@@ -158,6 +158,7 @@ Important rules:
 - Two reservations overlap when `existing.start < requested.end AND existing.end > requested.start`.
 - Only active reservations count for overlap: `PENDING`, `CONFIRMED`, `SEATED`.
 - No overlap on the same table is enforced by a PostgreSQL **exclusion constraint** (`btree_gist`, `tstzrange(start_time, end_time)`), filtered to active statuses. The code checks first for a friendly message; the database is the final guarantee.
+- Table numbers are unique within a restaurant (`UNIQUE (restaurant_id, number)`); a duplicate returns `409 Conflict`.
 - A blocked period with `table_id = NULL` closes the whole restaurant.
 - All timestamps are stored in UTC (`timestamptz`). Each restaurant has a timezone (`Europe/Lisbon` by default).
 
@@ -205,6 +206,8 @@ Any transition not shown here is rejected.
 | GET | `/restaurants/{id}/reservations?date=&status=` | Staff | Reservations of the day |
 | PATCH | `/reservations/{id}/status` | Staff | Set `SEATED`, `COMPLETED` or `NO_SHOW` |
 | POST | `/restaurants/{id}/tables` | Staff | Add a table |
+| GET | `/restaurants/{id}/tables?page=&size=&sort=` | Staff | List a restaurant's tables (sorted by number) |
+| GET | `/tables/{id}` | Staff | Get a table |
 | PUT | `/tables/{id}` | Staff | Update a table |
 | POST | `/restaurants/{id}/blocked-periods` | Staff | Block dates or tables |
 
@@ -217,7 +220,7 @@ Any transition not shown here is rejected.
 ## 🗺️ Roadmap
 
 - [x] Phase 0: Project setup (Spring Boot, Maven, Docker Compose with PostgreSQL, Flyway)
-- [ ] Phase 1: Restaurants and tables (CRUD, DTOs, validation, global error handler)
+- [x] Phase 1: Restaurants and tables (CRUD, DTOs, validation, global error handler)
 - [ ] **Phase 2: Reservations and availability (overlap logic, exclusion constraint, concurrency test) → MVP**
 - [ ] Phase 3: Authentication and authorization (Spring Security + JWT, roles)
 - [ ] Phase 4: Reservation states, cancellation and blocked periods

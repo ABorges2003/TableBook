@@ -12,4 +12,8 @@ public interface TableRepository extends JpaRepository<RestaurantTable, UUID> {
 
 	Page<RestaurantTable> findByRestaurantId(UUID restaurantId, Pageable pageable);
 
+	boolean existsByRestaurantIdAndNumber(UUID restaurantId, int number);
+
+	boolean existsByRestaurantIdAndNumberAndIdNot(UUID restaurantId, int number, UUID id);
+
 }

@@ -55,13 +55,13 @@ class TableServiceTests {
 		UUID restaurantId = UUID.randomUUID();
 		Restaurant restaurant = restaurantWithId(restaurantId);
 		when(restaurantRepository.findById(restaurantId)).thenReturn(Optional.of(restaurant));
-		when(tableRepository.save(any(RestaurantTable.class))).thenAnswer(invocation -> invocation.getArgument(0));
+		when(tableRepository.saveAndFlush(any(RestaurantTable.class))).thenAnswer(invocation -> invocation.getArgument(0));
 		CreateTableRequest request = new CreateTableRequest(12, 4, TableZone.TERRACE);
 
 		TableResponse response = tableService.create(restaurantId, request);
 
 		ArgumentCaptor<RestaurantTable> saved = ArgumentCaptor.forClass(RestaurantTable.class);
-		verify(tableRepository).save(saved.capture());
+		verify(tableRepository).saveAndFlush(saved.capture());
 		assertThat(saved.getValue().getNumber()).isEqualTo(12);
 		assertThat(saved.getValue().getCapacity()).isEqualTo(4);
 		assertThat(saved.getValue().getZone()).isEqualTo(TableZone.TERRACE);
@@ -79,7 +79,7 @@ class TableServiceTests {
 		assertThatThrownBy(() -> tableService.create(missingRestaurantId, request))
 				.isInstanceOf(ResourceNotFoundException.class)
 				.hasMessageContaining(missingRestaurantId.toString());
-		verify(tableRepository, never()).save(any());
+		verify(tableRepository, never()).saveAndFlush(any());
 	}
 
 	@Test
@@ -152,6 +152,65 @@ class TableServiceTests {
 		assertThatThrownBy(() -> tableService.update(missingId, request))
 				.isInstanceOf(ResourceNotFoundException.class)
 				.hasMessageContaining(missingId.toString());
+	}
+
+	@Test
+	void createThrowsDuplicateAndNeverSavesWhenNumberAlreadyExistsInRestaurant() {
+		UUID restaurantId = UUID.randomUUID();
+		when(restaurantRepository.findById(restaurantId)).thenReturn(Optional.of(restaurantWithId(restaurantId)));
+		when(tableRepository.existsByRestaurantIdAndNumber(restaurantId, 5)).thenReturn(true);
+		CreateTableRequest request = new CreateTableRequest(5, 4, TableZone.INDOOR);
+
+		assertThatThrownBy(() -> tableService.create(restaurantId, request))
+				.isInstanceOf(DuplicateTableNumberException.class)
+				.hasMessageContaining("5");
+		verify(tableRepository, never()).saveAndFlush(any());
+	}
+
+	@Test
+	void updateDoesNotThrowWhenKeepingOwnNumber() {
+		UUID id = UUID.randomUUID();
+		UUID restaurantId = UUID.randomUUID();
+		RestaurantTable existing = new RestaurantTable(restaurantWithId(restaurantId), 5, 2, TableZone.INDOOR);
+		when(tableRepository.findById(id)).thenReturn(Optional.of(existing));
+		when(tableRepository.existsByRestaurantIdAndNumberAndIdNot(restaurantId, 5, id)).thenReturn(false);
+		UpdateTableRequest request = new UpdateTableRequest(5, 6, TableZone.TERRACE);
+
+		TableResponse response = tableService.update(id, request);
+
+		assertThat(response.number()).isEqualTo(5);
+		assertThat(existing.getCapacity()).isEqualTo(6);
+		assertThat(existing.getZone()).isEqualTo(TableZone.TERRACE);
+	}
+
+	@Test
+	void updateThrowsDuplicateAndLeavesEntityUnchangedWhenNumberBelongsToAnotherTable() {
+		UUID id = UUID.randomUUID();
+		UUID restaurantId = UUID.randomUUID();
+		RestaurantTable existing = new RestaurantTable(restaurantWithId(restaurantId), 1, 2, TableZone.INDOOR);
+		when(tableRepository.findById(id)).thenReturn(Optional.of(existing));
+		when(tableRepository.existsByRestaurantIdAndNumberAndIdNot(restaurantId, 7, id)).thenReturn(true);
+		UpdateTableRequest request = new UpdateTableRequest(7, 8, TableZone.TERRACE);
+
+		assertThatThrownBy(() -> tableService.update(id, request))
+				.isInstanceOf(DuplicateTableNumberException.class);
+
+		assertThat(existing.getNumber()).isEqualTo(1);
+		assertThat(existing.getCapacity()).isEqualTo(2);
+		assertThat(existing.getZone()).isEqualTo(TableZone.INDOOR);
+		verify(tableRepository, never()).flush();
+	}
+
+	@Test
+	void updateFlushesRepositoryAfterChangingTable() {
+		UUID id = UUID.randomUUID();
+		UUID restaurantId = UUID.randomUUID();
+		RestaurantTable existing = new RestaurantTable(restaurantWithId(restaurantId), 1, 2, TableZone.INDOOR);
+		when(tableRepository.findById(id)).thenReturn(Optional.of(existing));
+
+		tableService.update(id, new UpdateTableRequest(3, 4, TableZone.TERRACE));
+
+		verify(tableRepository).flush();
 	}
 
 	private Restaurant restaurantWithId(UUID id) {

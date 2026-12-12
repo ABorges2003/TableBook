@@ -16,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.sql.SQLException;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -222,7 +223,8 @@ class RestaurantControllerTests {
 	@Test
 	void shouldReturn409WithoutLeakingDatabaseDetailsOnDataIntegrityViolation() throws Exception {
 		when(restaurantService.create(any(CreateRestaurantRequest.class)))
-				.thenThrow(new DataIntegrityViolationException("SQL secreto chk_x"));
+				.thenThrow(new DataIntegrityViolationException("secret SQL chk_x",
+						new SQLException("duplicate key uq_x", "23505")));
 
 		mockMvc.perform(post("/restaurants").contentType(MediaType.APPLICATION_JSON).content(RESTAURANT_JSON))
 				.andExpect(status().isConflict())
