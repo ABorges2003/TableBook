@@ -184,6 +184,8 @@ Any transition not shown here is rejected.
 
 ## 🔌 API endpoints
 
+> The Role column is the planned access. Authentication and roles arrive in Phase 3; until then every implemented endpoint is open. Swagger UI shows what is implemented today.
+
 ### Auth
 
 | Method | Endpoint | Role | Description |
@@ -191,11 +193,20 @@ Any transition not shown here is rejected.
 | POST | `/auth/register` | Public | Create a customer account |
 | POST | `/auth/login` | Public | Log in and get a JWT |
 
+### Restaurants
+
+| Method | Endpoint | Role | Description |
+|---|---|---|---|
+| GET | `/restaurants?page=&size=&sort=` | Public | List restaurants (paginated, sorted by name) |
+| GET | `/restaurants/{id}` | Public | Get a restaurant |
+| POST | `/restaurants` | Staff | Create a restaurant |
+| PUT | `/restaurants/{id}` | Staff | Update a restaurant |
+
 ### Customers
 
 | Method | Endpoint | Role | Description |
 |---|---|---|---|
-| GET | `/restaurants/{id}/availability?date=&partySize=` | Customer | Free time slots for a date and party size |
+| GET | `/restaurants/{restaurantId}/availability?date=&partySize=` | Customer | Free time slots for a date and party size |
 | POST | `/reservations` | Customer | Create a reservation |
 | GET | `/reservations/me?status=&page=&size=` | Customer | My reservations (paginated, filter by status) |
 | PATCH | `/reservations/{id}` | Customer | Change time or party size |
@@ -205,19 +216,19 @@ Any transition not shown here is rejected.
 
 | Method | Endpoint | Role | Description |
 |---|---|---|---|
-| GET | `/restaurants/{id}/reservations?date=&status=` | Staff | Reservations of the day |
+| GET | `/restaurants/{restaurantId}/reservations?date=&status=` | Staff | Reservations of the day |
 | PATCH | `/reservations/{id}/status` | Staff | Set `SEATED`, `COMPLETED` or `NO_SHOW` |
-| POST | `/restaurants/{id}/tables` | Staff | Add a table |
-| GET | `/restaurants/{id}/tables?page=&size=&sort=` | Staff | List a restaurant's tables (sorted by number) |
+| POST | `/restaurants/{restaurantId}/tables` | Staff | Add a table |
+| GET | `/restaurants/{restaurantId}/tables?page=&size=&sort=` | Staff | List a restaurant's tables (sorted by number) |
 | GET | `/tables/{id}` | Staff | Get a table |
 | PUT | `/tables/{id}` | Staff | Update a table |
-| POST | `/restaurants/{id}/blocked-periods` | Staff | Block dates or tables |
+| POST | `/restaurants/{restaurantId}/blocked-periods` | Staff | Block dates or tables |
 
 ### Manager
 
 | Method | Endpoint | Role | Description |
 |---|---|---|---|
-| GET | `/restaurants/{id}/stats?from=&to=` | Manager | Occupancy, peak hours, no-show rate, average party size |
+| GET | `/restaurants/{restaurantId}/stats?from=&to=` | Manager | Occupancy, peak hours, no-show rate, average party size |
 
 ## 🗺️ Roadmap
 
@@ -272,20 +283,22 @@ For a step-by-step walkthrough with example requests, see the [user guide](docs/
 
 The app reads secrets from environment variables. A `.env.example` file lists them with fake values. The real `.env` is never committed.
 
-| Variable | Description |
-|---|---|
-| `SPRING_PROFILES_ACTIVE` | Active profile (`dev`, `test`) |
-| `DB_URL` | JDBC URL, e.g. `jdbc:postgresql://localhost:5432/tablebook` |
-| `DB_USER` | Database user |
-| `DB_PASSWORD` | Database password |
-| `JWT_SECRET` | Secret key used to sign JWTs |
-| `JWT_EXPIRATION_MINUTES` | Token lifetime |
-| `MAIL_HOST` | SMTP host |
-| `MAIL_PORT` | SMTP port |
-| `MAIL_USERNAME` | SMTP user |
-| `MAIL_PASSWORD` | SMTP password |
-| `MAIL_FROM` | Sender address for emails |
-| `CANCELLATION_MIN_HOURS` | Minimum hours before the reservation to allow customer cancellation |
+Today only the `DB_*` variables are needed, and they are the only ones in `.env.example`. The others are planned and are added to `.env.example` in the phase that starts using them.
+
+| Variable | Description | Used from |
+|---|---|---|
+| `DB_URL` | JDBC URL, e.g. `jdbc:postgresql://localhost:5432/tablebook` | Phase 0 |
+| `DB_USER` | Database user | Phase 0 |
+| `DB_PASSWORD` | Database password | Phase 0 |
+| `SPRING_PROFILES_ACTIVE` | Active profile (`dev`, `test`). Optional: defaults to `dev` | Phase 0 |
+| `JWT_SECRET` | Secret key used to sign JWTs | Phase 3 |
+| `JWT_EXPIRATION_MINUTES` | Token lifetime | Phase 3 |
+| `CANCELLATION_MIN_HOURS` | Minimum hours before the reservation to allow customer cancellation | Phase 4 |
+| `MAIL_HOST` | SMTP host | Phase 6 |
+| `MAIL_PORT` | SMTP port | Phase 6 |
+| `MAIL_USERNAME` | SMTP user | Phase 6 |
+| `MAIL_PASSWORD` | SMTP password | Phase 6 |
+| `MAIL_FROM` | Sender address for emails | Phase 6 |
 
 ## 📄 License
 
