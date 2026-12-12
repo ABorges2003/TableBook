@@ -12,6 +12,8 @@ TableBook is a REST API for restaurant reservations, built with Java and Spring 
 
 I come from C#/.NET (Blazor, ASP.NET Core) and I'm building this project to learn backend development in Java the right way. It also solves a real problem: a table must never be booked twice for the same time, even when two requests arrive at the same moment.
 
+👉 **Want to try it?** The [user guide](docs/USER_GUIDE.md) walks you from a fresh clone to sending requests in Swagger UI, step by step.
+
 ## 🎯 Goals
 
 - Learn Java and Spring Boot fundamentals by building a complete API.
@@ -252,6 +254,8 @@ docker compose up -d
 Flyway runs the migrations on startup.
 
 Swagger UI: http://localhost:8080/swagger-ui.html
+
+For a step-by-step walkthrough with example requests, see the [user guide](docs/USER_GUIDE.md).
 
 ## 🧪 Tests
 
